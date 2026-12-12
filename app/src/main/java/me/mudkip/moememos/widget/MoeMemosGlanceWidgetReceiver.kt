@@ -2,11 +2,10 @@ package me.mudkip.moememos.widget
 
 import android.content.Context
 import androidx.glance.appwidget.GlanceAppWidget
-import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 
-class MoeMemosGlanceWidgetReceiver : GlanceAppWidgetReceiver() {
+class MoeMemosGlanceWidgetReceiver : WidgetStatePreservingReceiver() {
     override val glanceAppWidget: GlanceAppWidget = MoeMemosGlanceWidget()
 
     override fun onEnabled(context: Context) {

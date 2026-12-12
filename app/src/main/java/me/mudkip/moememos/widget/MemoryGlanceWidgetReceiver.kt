@@ -2,9 +2,8 @@ package me.mudkip.moememos.widget
 
 import android.content.Context
 import androidx.glance.appwidget.GlanceAppWidget
-import androidx.glance.appwidget.GlanceAppWidgetReceiver
 
-class MemoryGlanceWidgetReceiver : GlanceAppWidgetReceiver() {
+class MemoryGlanceWidgetReceiver : WidgetStatePreservingReceiver() {
     override val glanceAppWidget: GlanceAppWidget = MemoryGlanceWidget()
 
     override fun onEnabled(context: Context) {
