@@ -31,9 +31,12 @@ class WidgetIdRemap(val oldIds: IntArray, val newIds: IntArray) {
          * MIUI repeats the same batch until the provider writes [MIUI_ID_CHANGED_COMPLETE] back,
          * so the complete flag has to be checked before migrating again.
          */
+        fun hasPendingMiuiRemap(options: Bundle): Boolean =
+            options.getBoolean(MIUI_ID_CHANGED, false) &&
+                !options.getBoolean(MIUI_ID_CHANGED_COMPLETE, false)
+
         fun fromMiuiOptions(options: Bundle): WidgetIdRemap? {
-            if (!options.getBoolean(MIUI_ID_CHANGED, false)) return null
-            if (options.getBoolean(MIUI_ID_CHANGED_COMPLETE, false)) return null
+            if (!hasPendingMiuiRemap(options)) return null
             return of(options.getIntArray(MIUI_OLD_IDS), options.getIntArray(MIUI_NEW_IDS))
         }
 

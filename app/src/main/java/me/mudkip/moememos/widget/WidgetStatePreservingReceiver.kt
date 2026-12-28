@@ -2,6 +2,7 @@ package me.mudkip.moememos.widget
 
 import android.appwidget.AppWidgetManager
 import android.content.Context
+import android.content.Intent
 import android.os.Bundle
 import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
@@ -39,11 +40,22 @@ internal suspend fun migrateWidgetState(
         return emptyList()
     }
 
-    val migrated = mutableListOf<Int>()
-    remap.pairs.forEach { (oldId, newId) ->
+    // Snapshot every old state before writing anything: host-remapped ids can overlap (one
+    // widget's new id may be another widget's old id), and writing pair by pair would overwrite
+    // a state that a later pair still needs to read.
+    val snapshots = remap.pairs.mapNotNull { (oldId, newId) ->
         try {
             val oldPrefs = getAppWidgetState(context, definition, AppWidgetId(oldId))
-            if (oldPrefs.asMap().isEmpty()) return@forEach
+            if (oldPrefs.asMap().isEmpty()) null else newId to oldPrefs
+        } catch (e: Exception) {
+            Timber.tag(TAG).e(e, "Failed to read widget state $oldId for migration to $newId")
+            null
+        }
+    }
+
+    val migrated = mutableListOf<Int>()
+    snapshots.forEach { (newId, oldPrefs) ->
+        try {
             updateAppWidgetState(context, definition, AppWidgetId(newId)) { prefs ->
                 val updated = prefs.toMutablePreferences()
                 oldPrefs.asMap().forEach { (key, value) ->
@@ -55,7 +67,7 @@ internal suspend fun migrateWidgetState(
             }
             migrated += newId
         } catch (e: Exception) {
-            Timber.tag(TAG).e(e, "Failed to migrate widget state $oldId -> $newId")
+            Timber.tag(TAG).e(e, "Failed to migrate widget state to $newId")
         }
     }
     return migrated
@@ -71,48 +83,74 @@ internal suspend fun migrateWidgetState(
  */
 abstract class WidgetStatePreservingReceiver : GlanceAppWidgetReceiver() {
 
-    override fun onRestored(context: Context, oldWidgetIds: IntArray?, newWidgetIds: IntArray?) {
-        super.onRestored(context, oldWidgetIds, newWidgetIds)
-        // Acknowledge every restored id, including the ones whose id did not change. The
-        // platform only looks at old ids before calling back, so new ids can be null.
-        val ackIds = newWidgetIds?.toList().orEmpty()
-        if (ackIds.isEmpty()) return
-        val remap = WidgetIdRemap.of(oldWidgetIds, newWidgetIds)
-        CoroutineScope(Dispatchers.IO).launch {
-            if (remap != null) migrate(context, remap)
-            markRestoreCompleted(context, ackIds)
-            refresh(context, ackIds)
+    override fun onReceive(context: Context, intent: Intent) {
+        when (intent.action) {
+            AppWidgetManager.ACTION_APPWIDGET_RESTORED -> {
+                val oldIds = intent.getIntArrayExtra(AppWidgetManager.EXTRA_APPWIDGET_OLD_IDS)
+                if (oldIds != null && oldIds.isNotEmpty()) {
+                    val newIds = intent.getIntArrayExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS)
+                    val ackIds = newIds?.toList().orEmpty()
+                    // The platform calls onUpdate immediately after onRestored. Holding the
+                    // broadcast open until the state has been copied stops that update from
+                    // rendering the new ids as unconfigured and keeps the process alive while
+                    // DataStore is written.
+                    runInBackground(intent) {
+                        val remap = WidgetIdRemap.of(oldIds, newIds)
+                        if (remap != null) migrate(context, remap)
+                        if (ackIds.isNotEmpty()) {
+                            markRestoreCompleted(context, ackIds)
+                            refresh(context, ackIds)
+                        }
+                    }
+                    return
+                }
+            }
+            AppWidgetManager.ACTION_APPWIDGET_OPTIONS_CHANGED -> {
+                val options = intent.getBundleExtra(AppWidgetManager.EXTRA_APPWIDGET_OPTIONS)
+                if (options != null && WidgetIdRemap.hasPendingMiuiRemap(options)) {
+                    val appWidgetId = intent.getIntExtra(
+                        AppWidgetManager.EXTRA_APPWIDGET_ID,
+                        AppWidgetManager.INVALID_APPWIDGET_ID
+                    )
+                    // MIUI keeps redelivering the same mapping until the provider acknowledges
+                    // it. The acknowledgement therefore does not depend on the migration being
+                    // parseable or needed.
+                    val ackIds = WidgetIdRemap.miuiAckIds(options, appWidgetId)
+                    val remap = WidgetIdRemap.fromMiuiOptions(options)
+                    runInBackground(intent) {
+                        if (remap != null) migrate(context, remap)
+                        // MIUI also expects the acknowledgement before the widget is updated again.
+                        markMiuiRemapComplete(context, ackIds, options)
+                        refresh(context, ackIds)
+                    }
+                    return
+                }
+            }
         }
+        super.onReceive(context, intent)
     }
 
-    override fun onAppWidgetOptionsChanged(
-        context: Context,
-        appWidgetManager: AppWidgetManager,
-        appWidgetId: Int,
-        newOptions: Bundle
-    ) {
-        super.onAppWidgetOptionsChanged(context, appWidgetManager, appWidgetId, newOptions)
-        if (!newOptions.getBoolean(WidgetIdRemap.MIUI_ID_CHANGED, false)) return
-        if (newOptions.getBoolean(WidgetIdRemap.MIUI_ID_CHANGED_COMPLETE, false)) return
-        // MIUI keeps redelivering the same mapping until the provider acknowledges it. The
-        // acknowledgement therefore does not depend on the migration being parseable or needed.
-        val ackIds = WidgetIdRemap.miuiAckIds(newOptions, appWidgetId)
-        val remap = WidgetIdRemap.fromMiuiOptions(newOptions)
+    /**
+     * Runs [block] protected by the broadcast's [goAsync] pending result. The state copy has to
+     * finish before the broadcast completes: at boot the process has no other component keeping
+     * it alive, and losing it halfway through leaves the new widget ids without state.
+     */
+    private fun runInBackground(intent: Intent, block: suspend () -> Unit) {
+        val pendingResult = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
-            if (remap != null) migrate(context, remap)
-            // MIUI also expects the acknowledgement before the widget is updated again.
-            markMiuiRemapComplete(context, ackIds, newOptions)
-            refresh(context, ackIds)
+            try {
+                block()
+            } catch (e: Exception) {
+                Timber.tag(TAG).e(e, "Failed to handle ${intent.action}")
+            } finally {
+                pendingResult?.finish()
+            }
         }
     }
 
     /** Hook for widgets that keep their own id in the state, such as the single memo widget. */
     protected open fun onStateMigrated(prefs: MutablePreferences, newAppWidgetId: Int) {}
 
-    // The Glance receiver already spends the broadcast's goAsync (its contract forbids calling
-    // goAsync from overrides), so these copies run in a plain scope. Losing the process before
-    // the acknowledgement leaves the old state intact and the host redelivers; losing it after
-    // the acknowledgement leaves only the redraw to the periodic or system widget update.
     private suspend fun migrate(context: Context, remap: WidgetIdRemap) {
         migrateWidgetState(context, glanceAppWidget, remap) { prefs, newId ->
             onStateMigrated(prefs, newId)

@@ -75,8 +75,18 @@ class SingleMemoGlanceWidget : GlanceAppWidget() {
         val memoService = widgetEntryPoint.memoService()
         // Resolved here rather than from LocalSize: see widgetHeightDpFromOptions.
         val widgetHeightDp = readWidgetHeightDp(context, id)
+        // Kept separately from the stored id: the stored one lives in Glance state, so it is
+        // missing whenever the state was lost. The GlanceId is always this widget's real id.
+        val glanceAppWidgetId = (id as? AppWidgetId)?.appWidgetId
 
-        provideContent(createContent(AppLanguage.wrap(context), memoService, widgetHeightDp))
+        provideContent(
+            createContent(
+                AppLanguage.wrap(context),
+                memoService,
+                glanceAppWidgetId,
+                widgetHeightDp
+            )
+        )
     }
 
     private fun readWidgetHeightDp(context: Context, id: GlanceId): Float? {
@@ -93,11 +103,12 @@ class SingleMemoGlanceWidget : GlanceAppWidget() {
     private fun createContent(
         context: Context,
         memoService: MemoService,
+        glanceAppWidgetId: Int?,
         widgetHeightDp: Float?
     ): @Composable () -> Unit = {
         val prefs = currentState<Preferences>()
         GlanceTheme {
-            WidgetContent(context, memoService, prefs, widgetHeightDp)
+            WidgetContent(context, memoService, prefs, glanceAppWidgetId, widgetHeightDp)
         }
     }
 
@@ -106,11 +117,12 @@ class SingleMemoGlanceWidget : GlanceAppWidget() {
         context: Context,
         memoService: MemoService,
         prefs: Preferences,
+        glanceAppWidgetId: Int?,
         widgetHeightDp: Float?
     ) {
         val memoId = prefs[SingleMemoWidgetKeys.memoId]
         val accountKey = prefs[SingleMemoWidgetKeys.accountKey]
-        val appWidgetId = prefs[SingleMemoWidgetKeys.appWidgetId]
+        val appWidgetId = glanceAppWidgetId ?: prefs[SingleMemoWidgetKeys.appWidgetId]
         val refreshKey = prefs[SingleMemoWidgetKeys.refreshKey] ?: 0L
         var memo by remember { mutableStateOf<MemoEntity?>(null) }
         var isLoading by remember { mutableStateOf(true) }

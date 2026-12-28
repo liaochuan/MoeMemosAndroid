@@ -15,7 +15,9 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import kotlin.random.Random
@@ -32,6 +34,24 @@ class WidgetStateMigrationTest {
     // Tests share the app's widget state namespace, so avoid the ids a real widget may use.
     private fun randomWidgetIds(): Pair<Int, Int> =
         Random.nextInt(100_000, 900_000) to Random.nextInt(100_000, 900_000)
+
+    @Test
+    fun pendingMiuiRemapRequiresFlagAndUncompletedAck() {
+        assertFalse(WidgetIdRemap.hasPendingMiuiRemap(Bundle()))
+        assertTrue(
+            WidgetIdRemap.hasPendingMiuiRemap(
+                Bundle().apply { putBoolean(WidgetIdRemap.MIUI_ID_CHANGED, true) }
+            )
+        )
+        assertFalse(
+            WidgetIdRemap.hasPendingMiuiRemap(
+                Bundle().apply {
+                    putBoolean(WidgetIdRemap.MIUI_ID_CHANGED, true)
+                    putBoolean(WidgetIdRemap.MIUI_ID_CHANGED_COMPLETE, true)
+                }
+            )
+        )
+    }
 
     @Test
     fun miuiOptionsYieldRemapOnlyBeforeCompletion() {
@@ -72,6 +92,27 @@ class WidgetStateMigrationTest {
         assertEquals(listOf(newId), migrated)
         val prefs = widget.getAppWidgetState<Preferences>(context, AppWidgetId(newId))
         assertEquals("memo-1", prefs[key])
+    }
+
+    @Test
+    fun copiesOverlappingIdsWithoutOverwritingUnreadSource() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val widget = TestWidget()
+        val (firstId, secondId) = randomWidgetIds()
+        updateAppWidgetState(context, AppWidgetId(firstId)) { it[key] = "first" }
+        updateAppWidgetState(context, AppWidgetId(secondId)) { it[key] = "second" }
+
+        val migrated = migrateWidgetState(
+            context,
+            widget,
+            WidgetIdRemap.of(intArrayOf(firstId, secondId), intArrayOf(secondId, firstId))!!
+        )
+
+        assertEquals(listOf(secondId, firstId), migrated)
+        val firstPrefs = widget.getAppWidgetState<Preferences>(context, AppWidgetId(firstId))
+        val secondPrefs = widget.getAppWidgetState<Preferences>(context, AppWidgetId(secondId))
+        assertEquals("second", firstPrefs[key])
+        assertEquals("first", secondPrefs[key])
     }
 
     @Test
