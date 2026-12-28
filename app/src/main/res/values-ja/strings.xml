@@ -87,6 +87,9 @@
     <string name="sync_status_sync_now">今すぐ同期</string>
     <string name="sync_status_unsynced">未同期の変更</string>
     <string name="memo_sync_pending">メモは未同期</string>
+    <string name="save_as">名前を付けて保存…</string>
+    <string name="attachment_saved">添付ファイルを保存しました</string>
+    <string name="failed_to_save_attachment">添付ファイルを保存できませんでした</string>
     <string name="failed_to_open_attachment">添付ファイルを開けませんでした</string>
     <string name="export_local_account">ローカルデータをエクスポート</string>
     <string name="local_export_success">ローカルデータをエクスポートしました</string>
@@ -140,4 +143,11 @@
     <string name="location_unavailable">現在地を取得できませんでした。再試行するか、座標を手動で入力してください。</string>
     <string name="location_settings">位置情報の設定</string>
     <string name="location_no_map_app">利用できる地図アプリやブラウザがありません。</string>
+    <string name="memo_date">日時</string>
+    <string name="next">次へ</string>
+    <string name="select_time">時刻を選択</string>
+    <string name="switch_to_text_input">テキスト入力に切り替え</string>
+    <string name="switch_to_clock_input">時計入力に切り替え</string>
+    <string name="clear_date">日時をクリア</string>
+    <string name="local_short">ローカル</string>
 </resources>

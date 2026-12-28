@@ -3,6 +3,7 @@ package me.mudkip.moememos.ui.page.memoinput
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import me.mudkip.moememos.data.constant.LIST_ITEM_SYMBOL_LIST
+import me.mudkip.moememos.util.customTagPrefix
 
 internal enum class MarkdownFormat(
     val label: String,
@@ -77,8 +78,25 @@ internal fun handleEnterInText(text: TextFieldValue): TextFieldValue? {
         )
     }
 
+    val orderedItem = ORDERED_LIST_ITEM.find(currentLine)
+    if (orderedItem != null) {
+        val prefixLength = orderedItem.value.length
+        if (currentLine.length <= prefixLength || text.selection.min - lastLineBreak <= prefixLength) {
+            return null
+        }
+        val (indent, number, delimiter) = orderedItem.destructured
+        val nextPrefix = "$indent${number.toInt() + 1}$delimiter "
+        return text.copy(
+            text.text.substring(0, text.selection.min) + "\n" + nextPrefix + text.text.substring(text.selection.max),
+            TextRange(text.selection.min + 1 + nextPrefix.length, text.selection.min + 1 + nextPrefix.length)
+        )
+    }
+
     return null
 }
+
+// Markdown ordered list item: optional indentation, up to 9 digits, "." or ")" and a space.
+private val ORDERED_LIST_ITEM = Regex("""^([ \t]*)(\d{1,9})([.)]) """)
 
 internal fun applyMarkdownFormatToText(text: TextFieldValue, format: MarkdownFormat): TextFieldValue {
     if (format.isLinePrefix) {
@@ -140,9 +158,22 @@ internal fun applyMarkdownFormatToText(text: TextFieldValue, format: MarkdownFor
     )
 }
 
-internal fun replaceSelection(text: TextFieldValue, replacement: String): TextFieldValue {
+internal fun insertTagMarker(text: TextFieldValue): TextFieldValue {
     val start = text.selection.min
-    val end = text.selection.max
-    val updated = text.text.replaceRange(start, end, replacement)
-    return text.copy(updated, TextRange(start + replacement.length))
+    val updated = text.text.replaceRange(start, text.selection.max, "#")
+    return TextFieldValue(updated, TextRange(start + 1))
+}
+
+internal fun currentTagQuery(text: TextFieldValue): String? {
+    if (!text.selection.collapsed) return null
+    return customTagPrefix(text.text, text.selection.start)
+}
+
+internal fun completeTag(text: TextFieldValue, tag: String): TextFieldValue {
+    val query = currentTagQuery(text) ?: return text
+    val cursor = text.selection.start
+    val start = cursor - query.length
+    val end = if (text.text.getOrNull(cursor) == ' ') cursor + 1 else cursor
+    val updated = text.text.replaceRange(start, end, "$tag ")
+    return TextFieldValue(updated, TextRange(start + tag.length + 1))
 }

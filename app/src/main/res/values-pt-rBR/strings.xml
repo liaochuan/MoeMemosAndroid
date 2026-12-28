@@ -88,6 +88,9 @@
     <string name="edit_gesture_single">Toque único</string>
     <string name="edit_gesture_double">Toque duplo</string>
     <string name="edit_gesture_long">Toque longo</string>
+    <string name="save_as">Salvar como…</string>
+    <string name="attachment_saved">Anexo salvo</string>
+    <string name="failed_to_save_attachment">Falha ao salvar anexo</string>
     <string name="failed_to_open_attachment">Falha ao abrir anexo</string>
     <string name="export_local_account">Exportar Dados Locais</string>
     <string name="local_export_success">Dados locais exportados</string>
@@ -140,4 +143,11 @@
     <string name="location_unavailable">Não foi possível obter sua localização atual. Tente novamente ou insira as coordenadas manualmente.</string>
     <string name="location_settings">Configurações de localização</string>
     <string name="location_no_map_app">Nenhum aplicativo de mapas ou navegador disponível.</string>
+    <string name="memo_date">Data e hora</string>
+    <string name="next">Próximo</string>
+    <string name="select_time">Selecionar hora</string>
+    <string name="switch_to_text_input">Alternar para entrada de texto</string>
+    <string name="switch_to_clock_input">Alternar para relógio</string>
+    <string name="clear_date">Limpar data</string>
+    <string name="local_short">Local</string>
 </resources>

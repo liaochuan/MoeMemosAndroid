@@ -23,27 +23,30 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.navigation.NavHostController
+import androidx.navigation3.runtime.NavBackStack
+import androidx.navigation3.runtime.NavKey
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import me.mudkip.moememos.R
 import me.mudkip.moememos.data.model.Account
+import me.mudkip.moememos.data.model.homeHeaderTitle
+import me.mudkip.moememos.ext.navigateSingleTop
 import me.mudkip.moememos.ext.string
 import me.mudkip.moememos.ui.component.SyncStatusBadge
-import me.mudkip.moememos.ui.page.common.LocalRootNavController
-import me.mudkip.moememos.ui.page.common.RouteName
+import me.mudkip.moememos.ui.page.common.AppRoute
+import me.mudkip.moememos.ui.page.common.LocalRootNavBackStack
 import me.mudkip.moememos.viewmodel.LocalMemos
 import me.mudkip.moememos.viewmodel.LocalUserState
 import me.mudkip.moememos.viewmodel.ManualSyncResult
-import java.net.URLEncoder
 
 @Composable
 fun MemosHomePage(
     drawerState: DrawerState? = null,
-    navController: NavHostController
+    backStack: NavBackStack<NavKey>
 ) {
+    MemoBrowserShortcuts(backStack)
     MemoBrowser { onMemoClick ->
-        MemosHomePageContent(drawerState, navController, onMemoClick)
+        MemosHomePageContent(drawerState, backStack, onMemoClick)
     }
 }
 
@@ -51,15 +54,16 @@ fun MemosHomePage(
 @Composable
 private fun MemosHomePageContent(
     drawerState: DrawerState? = null,
-    navController: NavHostController,
+    backStack: NavBackStack<NavKey>,
     onMemoClick: (String) -> Unit,
 ) {
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
-    val rootNavController = LocalRootNavController.current
+    val rootBackStack = LocalRootNavBackStack.current
     val memosViewModel = LocalMemos.current
     val userStateViewModel = LocalUserState.current
     val currentAccount by userStateViewModel.currentAccount.collectAsStateWithLifecycle()
+    val accounts by userStateViewModel.accounts.collectAsStateWithLifecycle()
     val syncStatus by memosViewModel.syncStatus.collectAsStateWithLifecycle()
 
     val expandedFab by remember {
@@ -88,7 +92,16 @@ private fun MemosHomePageContent(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(text = R.string.memos.string) },
+                title = {
+                    Text(
+                        text = homeHeaderTitle(
+                            R.string.memos.string,
+                            accounts.size,
+                            currentAccount,
+                            R.string.local_short.string
+                        )
+                    )
+                },
                 navigationIcon = {
                     if (drawerState != null) {
                         ActionIconButton(label = R.string.menu.string, onClick = { scope.launch { drawerState.open() } }) {
@@ -109,7 +122,7 @@ private fun MemosHomePageContent(
                         )
                     }
                     ActionIconButton(label = R.string.search.string, onClick = {
-                        navController.navigate(RouteName.SEARCH)
+                        backStack.add(AppRoute.Search)
                     }) {
                         Icon(Icons.Filled.Search, contentDescription = R.string.search.string)
                     }
@@ -120,7 +133,7 @@ private fun MemosHomePageContent(
         floatingActionButton = {
             ExtendedFloatingActionButton(
                 onClick = {
-                    rootNavController.navigate(RouteName.INPUT)
+                    rootBackStack.add(AppRoute.Input)
                 },
                 expanded = expandedFab,
                 text = { Text(R.string.new_memo.string) },
@@ -136,10 +149,7 @@ private fun MemosHomePageContent(
                 additionalBottomPadding = MemoListFabAvoidancePadding,
                 onRefresh = { requestManualSync() },
                 onTagClick = { tag ->
-                    navController.navigate("${RouteName.TAG}/${URLEncoder.encode(tag, "UTF-8")}") {
-                        launchSingleTop = true
-                        restoreState = true
-                    }
+                    backStack.navigateSingleTop(AppRoute.Tag(tag))
                 }
             )
         }

@@ -2,6 +2,7 @@ package me.mudkip.moememos.ui.page.memoinput
 
 import android.content.ActivityNotFoundException
 import android.net.Uri
+import android.view.KeyEvent
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -9,8 +10,13 @@ import androidx.activity.result.contract.ActivityResultContracts.OpenDocument
 import androidx.activity.result.contract.ActivityResultContracts.PickMultipleVisualMedia
 import androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia
 import androidx.activity.result.contract.ActivityResultContracts.TakePicture
-import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -26,6 +32,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -46,13 +54,17 @@ import me.mudkip.moememos.data.model.MemoLocation
 import me.mudkip.moememos.data.model.MemoLocationChange
 import me.mudkip.moememos.data.model.MemoVisibility
 import me.mudkip.moememos.data.model.ShareContent
+import me.mudkip.moememos.ext.popBackStack
 import me.mudkip.moememos.ext.popBackStackIfLifecycleIsResumed
 import me.mudkip.moememos.ext.suspendOnErrorMessage
-import me.mudkip.moememos.ui.page.common.LocalRootNavController
+import me.mudkip.moememos.ui.ScreenShortcuts
+import me.mudkip.moememos.ui.Shortcut
+import me.mudkip.moememos.ui.page.common.LocalRootNavBackStack
 import me.mudkip.moememos.util.extractCustomTags
 import me.mudkip.moememos.viewmodel.LocalMemos
 import me.mudkip.moememos.viewmodel.LocalUserState
 import me.mudkip.moememos.viewmodel.MemoInputViewModel
+import java.time.Instant
 
 private const val MaxSelectableImages = 100
 
@@ -65,7 +77,9 @@ fun MemoInputPage(
     val focusRequester = remember { FocusRequester() }
     val coroutineScope = rememberCoroutineScope()
     val snackbarState = remember { SnackbarHostState() }
-    val navController = LocalRootNavController.current
+    val context = LocalContext.current
+    val unableToTakePictureMessage = stringResource(R.string.unable_to_take_picture)
+    val backStack = LocalRootNavBackStack.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val memosViewModel = LocalMemos.current
     val userStateViewModel = LocalUserState.current
@@ -92,10 +106,15 @@ fun MemoInputPage(
         save = { Json.encodeToString(it.value) },
         restore = { MemoLocationChange(Json.decodeFromString<MemoLocation?>(it)) }
     )) { mutableStateOf(MemoLocationChange(memo?.location)) }
+    var memoDateMillis by rememberSaveable { mutableStateOf(memo?.date?.toEpochMilli()) }
+    val memoDate = memoDateMillis?.let { Instant.ofEpochMilli(it) }
     var showLocationDialog by rememberSaveable { mutableStateOf(false) }
+    var showDateTimeDialog by rememberSaveable { mutableStateOf(false) }
+    var datePickerInitialMillis by rememberSaveable { mutableStateOf<Long?>(null) }
     var visibilityMenuExpanded by remember { mutableStateOf(false) }
-    var tagMenuExpanded by remember { mutableStateOf(false) }
-    var photoImageUri by remember { mutableStateOf<Uri?>(null) }
+    // Saveable: the activity can be recreated while the camera app is in front,
+    // and the result callback still needs the URI the photo was written to.
+    var photoImageUri by rememberSaveable { mutableStateOf<Uri?>(null) }
     var showExitConfirmation by remember { mutableStateOf(false) }
 
     val defaultVisibility = userStateViewModel.currentUser?.defaultVisibility ?: MemoVisibility.PRIVATE
@@ -103,6 +122,11 @@ fun MemoInputPage(
 
     val validMimeTypePrefixes = remember {
         setOf("text/")
+    }
+
+    fun openDateTimeDialog() {
+        datePickerInitialMillis = (memoDate ?: Instant.now()).toEpochMilli()
+        showDateTimeDialog = true
     }
 
     // An existing memo nothing was changed in. Autosave must not write it back on Send/Back: if the
@@ -113,6 +137,7 @@ fun MemoInputPage(
             text.text == base.content &&
             currentVisibility == base.visibility &&
             locationState.value == base.location &&
+            memoDate == base.date &&
             viewModel.uploadResources.size == base.resources.size
     }
 
@@ -140,15 +165,15 @@ fun MemoInputPage(
 
         if (autosaveEnabled && isUntouchedExistingMemo()) {
             exiting = true
-            navController.popBackStack()
+            backStack.popBackStack()
             return@launch
         }
 
         if (autosaveEnabled) {
-            viewModel.flushAutosave(text.text, currentVisibility, tags.toList(), clearDraftOnCreate = shareContent == null, location = locationState.value).suspendOnSuccess {
+            viewModel.flushAutosave(text.text, currentVisibility, tags.toList(), clearDraftOnCreate = shareContent == null, location = locationState.value, createdAt = memoDate).suspendOnSuccess {
                 exiting = true
                 memosViewModel.refreshLocalSnapshot()
-                navController.popBackStack()
+                backStack.popBackStack()
             }.suspendOnErrorMessage { message ->
                 snackbarState.showSnackbar(message)
             }
@@ -156,22 +181,23 @@ fun MemoInputPage(
         }
 
         baseline?.let {
-            viewModel.editMemo(it.identifier, text.text, currentVisibility, tags.toList(), locationState.value).suspendOnSuccess {
+            viewModel.editMemo(it.identifier, text.text, currentVisibility, tags.toList(), locationState.value, createdAt = memoDate).suspendOnSuccess {
                 memosViewModel.refreshLocalSnapshot()
-                navController.popBackStack()
+                backStack.popBackStack()
             }.suspendOnErrorMessage { message ->
                 snackbarState.showSnackbar(message)
             }
             return@launch
         }
 
-        viewModel.createMemo(text.text, currentVisibility, tags.toList(), locationState.value).suspendOnSuccess {
+        viewModel.createMemo(text.text, currentVisibility, tags.toList(), locationState.value, createdAt = memoDate).suspendOnSuccess {
             exiting = true
             text = TextFieldValue("")
             locationState = MemoLocationChange(null)
+            memoDateMillis = null
             viewModel.updateDraft("")
             memosViewModel.refreshLocalSnapshot()
-            navController.popBackStack()
+            backStack.popBackStack()
         }.suspendOnErrorMessage { message ->
             snackbarState.showSnackbar(message)
         }
@@ -192,19 +218,20 @@ fun MemoInputPage(
                         currentVisibility,
                         extractCustomTags(text.text).toList(),
                         clearDraftOnCreate = shareContent == null,
-                        location = locationState.value
+                        location = locationState.value,
+                        createdAt = memoDate
                     )
                 }
                 exiting = true
                 memosViewModel.refreshLocalSnapshot()
-                navController.popBackStackIfLifecycleIsResumed(lifecycleOwner)
+                backStack.popBackStackIfLifecycleIsResumed(lifecycleOwner)
             }
             return
         }
-        if (text.text != initialContent || locationState.value != baseline?.location || currentVisibility != (baseline?.visibility ?: defaultVisibility) || viewModel.uploadResources.size != (baseline?.resources?.size ?: 0)) {
+        if (text.text != initialContent || locationState.value != baseline?.location || memoDate != baseline?.date || currentVisibility != (baseline?.visibility ?: defaultVisibility) || viewModel.uploadResources.size != (baseline?.resources?.size ?: 0)) {
             showExitConfirmation = true
         } else {
-            navController.popBackStackIfLifecycleIsResumed(lifecycleOwner)
+            backStack.popBackStackIfLifecycleIsResumed(lifecycleOwner)
         }
     }
 
@@ -246,18 +273,42 @@ fun MemoInputPage(
         }
     }
 
-    BackHandler {
-        handleExit()
+    val canSubmit = initialized && (text.text.isNotEmpty() || viewModel.uploadResources.isNotEmpty())
+    fun post() {
+        if (canSubmit) submit()
     }
 
+    fun format(style: MarkdownFormat) {
+        text = applyMarkdownFormatToText(text, style)
+    }
+
+    fun toggleTask() {
+        text = toggleTodoItemInText(text)
+    }
+
+    val ctrlShift = KeyEvent.META_CTRL_ON or KeyEvent.META_SHIFT_ON
+    ScreenShortcuts(
+        Shortcut(KeyEvent.KEYCODE_ENTER, R.string.post, action = ::post),
+        Shortcut(KeyEvent.KEYCODE_S, R.string.post, action = ::post),
+        Shortcut(KeyEvent.KEYCODE_ESCAPE, R.string.close, 0, ::handleExit),
+        Shortcut(KeyEvent.KEYCODE_B, R.string.bold) { format(MarkdownFormat.BOLD) },
+        Shortcut(KeyEvent.KEYCODE_I, R.string.italic) { format(MarkdownFormat.ITALIC) },
+        Shortcut(KeyEvent.KEYCODE_X, R.string.strikethrough, ctrlShift) { format(MarkdownFormat.STRIKETHROUGH) },
+        Shortcut(KeyEvent.KEYCODE_7, R.string.numbered_list, ctrlShift) { format(MarkdownFormat.NUMBERED) },
+        Shortcut(KeyEvent.KEYCODE_8, R.string.bulleted_list, ctrlShift) { format(MarkdownFormat.BULLET) },
+        Shortcut(KeyEvent.KEYCODE_9, R.string.add_task, ctrlShift, ::toggleTask),
+    )
+    BackHandler(onBack = ::handleExit)
+
     Scaffold(
-        modifier = Modifier.imePadding(),
+        modifier = Modifier.windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime)),
+        contentWindowInsets = WindowInsets.statusBars,
         topBar = {
             MemoInputTopBar(
                 isEditMode = memoIdentifier != null,
-                canSubmit = initialized && (text.text.isNotEmpty() || viewModel.uploadResources.isNotEmpty()),
-                onClose = { handleExit() },
-                onSubmit = { submit() }
+                canSubmit = canSubmit,
+                onClose = ::handleExit,
+                onSubmit = ::post
             )
         },
         bottomBar = {
@@ -269,17 +320,10 @@ fun MemoInputPage(
                 onVisibilityExpandedChange = { visibilityMenuExpanded = it },
                 onVisibilitySelected = { currentVisibility = it },
                 tags = memosViewModel.tags.toList(),
-                tagMenuExpanded = tagMenuExpanded,
-                onTagExpandedChange = { tagMenuExpanded = it },
-                onHashTagClick = {
-                    text = replaceSelection(text, "#")
-                },
-                onTagSelected = { tag ->
-                    text = replaceSelection(text, "#$tag ")
-                },
-                onToggleTodoItem = {
-                    text = toggleTodoItemInText(text)
-                },
+                tagQuery = remember(text.text, text.selection) { currentTagQuery(text) },
+                onHashTagClick = { text = insertTagMarker(text) },
+                onTagSelected = { tag -> text = completeTag(text, tag) },
+                onToggleTodoItem = ::toggleTask,
                 onPickImage = {
                     pickImages.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly))
                 },
@@ -288,20 +332,20 @@ fun MemoInputPage(
                 },
                 onTakePhoto = {
                     try {
-                        val uri = MoeMemosFileProvider.getImageUri(navController.context)
+                        val uri = MoeMemosFileProvider.getImageUri(context)
                         photoImageUri = uri
                         takePhoto.launch(uri)
                     } catch (e: ActivityNotFoundException) {
                         coroutineScope.launch {
-                            snackbarState.showSnackbar(e.localizedMessage ?: navController.context.getString(R.string.unable_to_take_picture))
+                            snackbarState.showSnackbar(e.localizedMessage ?: unableToTakePictureMessage)
                         }
                     }
                 },
+                showDate = initialized,
+                onDateClick = ::openDateTimeDialog,
                 showLocation = initialized && (currentAccount is Account.Local || currentAccount is Account.MemosV1),
                 onLocationClick = { showLocationDialog = true },
-                onFormat = { format ->
-                    text = applyMarkdownFormatToText(text, format)
-                }
+                onFormat = ::format
             )
         },
         snackbarHost = {
@@ -334,8 +378,26 @@ fun MemoInputPage(
             },
             uploadResources = viewModel.uploadResources.toList(),
             inputViewModel = viewModel,
+            date = memoDate,
+            onDateClick = ::openDateTimeDialog,
+            onDateClear = if (memoIdentifier == null && autosaveIdentifier == null) {
+                { memoDateMillis = null }
+            } else {
+                null
+            },
             location = locationState.value,
             onLocationClick = { showLocationDialog = true }
+        )
+    }
+
+    if (showDateTimeDialog) {
+        MemoDateTimeDialog(
+            initialDate = Instant.ofEpochMilli(datePickerInitialMillis ?: Instant.now().toEpochMilli()),
+            onConfirm = { picked ->
+                memoDateMillis = picked.toEpochMilli()
+                showDateTimeDialog = false
+            },
+            onDismiss = { showDateTimeDialog = false }
         )
     }
 
@@ -361,8 +423,9 @@ fun MemoInputPage(
                 exiting = true
                 text = TextFieldValue("")
                 locationState = MemoLocationChange(null)
+                memoDateMillis = null
                 if (memoIdentifier == null && shareContent == null) viewModel.updateDraft("")
-                navController.popBackStackIfLifecycleIsResumed(lifecycleOwner)
+                backStack.popBackStackIfLifecycleIsResumed(lifecycleOwner)
             },
             onDismiss = {
                 showExitConfirmation = false
@@ -386,6 +449,7 @@ fun MemoInputPage(
                     loadedContent = fresh.content
                     currentVisibility = fresh.visibility
                     locationState = MemoLocationChange(fresh.location)
+                    memoDateMillis = fresh.date.toEpochMilli()
                     viewModel.uploadResources.clear()
                     viewModel.uploadResources.addAll(fresh.resources)
                     text = TextFieldValue(fresh.content, TextRange(fresh.content.length))
@@ -421,7 +485,7 @@ fun MemoInputPage(
 
     // Restarts per change; a restart cancels a previous run still waiting for the autosave mutex,
     // so at most one write runs and one (the newest) waits.
-    LaunchedEffect(initialized, autosaveEnabled, text.text, currentVisibility, locationState.value, viewModel.uploadResources.size) {
+    LaunchedEffect(initialized, autosaveEnabled, text.text, currentVisibility, locationState.value, memoDateMillis, viewModel.uploadResources.size) {
         if (!initialized || !autosaveEnabled) {
             return@LaunchedEffect
         }
@@ -438,7 +502,8 @@ fun MemoInputPage(
             currentVisibility,
             extractCustomTags(text.text).toList(),
             clearDraftOnCreate = shareContent == null,
-            location = locationState.value
+            location = locationState.value,
+            createdAt = memoDate
         ).suspendOnSuccess {
             autosaveIdentifier = data.identifier
         }
@@ -469,7 +534,8 @@ fun MemoInputPage(
                     currentVisibility,
                     extractCustomTags(text.text).toList(),
                     clearDraftOnCreate = shareContent == null,
-                    location = locationState.value
+                    location = locationState.value,
+                    createdAt = memoDate
                 )
             }
         }

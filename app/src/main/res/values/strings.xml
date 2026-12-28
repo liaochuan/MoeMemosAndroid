@@ -25,6 +25,7 @@
     <string name="add_account">Add Account</string>
     <string name="attachment">Attachment</string>
     <string name="moe_memos" translatable="false">Moe Memos</string>
+    <string name="carmel_works" translatable="false">Carmel Works</string>
     <string name="account_selected">Selected</string>
     <string name="report_an_issue">Report an Issue</string>
     <string name="unpin">Unpin</string>
@@ -47,9 +48,19 @@
     <string name="save_changes_message">Do you want to save changes before exiting?</string>
     <string name="save">Save</string>
     <string name="discard">Discard</string>
+    <string name="bold">Bold</string>
+    <string name="italic">Italic</string>
+    <string name="strikethrough">Strikethrough</string>
+    <string name="numbered_list">Numbered list</string>
+    <string name="bulleted_list">Bulleted list</string>
     <string name="add_task">Add Task</string>
     <string name="add_image">Add Image</string>
     <string name="take_photo">Take Photo</string>
+    <string name="comments">Comments</string>
+    <string name="write_comment">Write a comment</string>
+    <string name="reply">Reply</string>
+    <string name="delete_comment">Delete comment</string>
+    <string name="delete_comment_confirmation">Delete this comment and its replies?</string>
     <string name="post">Post</string>
     <string name="any_thoughts">Any thoughts…</string>
     <string name="input_login_information">Please input the login information of your \n[✍️memos](https://github.com/usememos/memos) server.</string>
@@ -112,6 +123,9 @@
     <string name="autosave_summary">Save every change on this device and sync it in the background</string>
     <string name="search_include_archived">Include archived in search</string>
     <string name="search_include_archived_summary">Search results also show matching archived memos</string>
+    <string name="save_as">Save as…</string>
+    <string name="attachment_saved">Attachment saved</string>
+    <string name="failed_to_save_attachment">Failed to save attachment</string>
     <string name="failed_to_open_attachment">Failed to open attachment</string>
     <string name="export_local_account">Export Local Data</string>
     <string name="local_export_success">Local data exported</string>
@@ -218,4 +232,19 @@
     <string name="sync_resource_failed">Failed to sync resource</string>
     <string name="sync_delete_resource_failed">Failed to delete resource on server</string>
     <string name="attachment_upload_failed">Failed to upload one or more attachments during sync</string>
+
+    <!-- Quick memo overlay -->
+    <string name="quick_memo">Quick memo</string>
+    <string name="quick_memo_placeholder">Edit your memo…</string>
+    <string name="quick_memo_saved">Saved to Memos</string>
+    <string name="quick_memo_save_failed">Failed to save memo</string>
+    <string name="quick_memo_sign_in_prompt">Sign in or add an account in Moe Memos to save quick memos.</string>
+    <string name="quick_memo_open_app">Open Moe Memos</string>
+    <string name="memo_date">Date &amp; time</string>
+    <string name="next">Next</string>
+    <string name="select_time">Select time</string>
+    <string name="switch_to_text_input">Switch to text input</string>
+    <string name="switch_to_clock_input">Switch to clock input</string>
+    <string name="clear_date">Clear date</string>
+    <string name="local_short">Local</string>
 </resources>

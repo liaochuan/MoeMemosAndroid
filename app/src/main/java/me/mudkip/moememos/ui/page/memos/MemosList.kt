@@ -1,6 +1,5 @@
 package me.mudkip.moememos.ui.page.memos
 
-import android.net.Uri
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.res.stringResource
@@ -12,10 +11,12 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -26,6 +27,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
@@ -40,9 +42,9 @@ import me.mudkip.moememos.ext.settingsDataStore
 import me.mudkip.moememos.ext.string
 import me.mudkip.moememos.ui.component.ArchivedMemoCard
 import me.mudkip.moememos.ui.component.MemosCard
-import me.mudkip.moememos.ui.page.common.LocalRootNavController
+import me.mudkip.moememos.ui.page.common.AppRoute
+import me.mudkip.moememos.ui.page.common.LocalRootNavBackStack
 import me.mudkip.moememos.ui.util.edgeToEdgeContentPadding
-import me.mudkip.moememos.ui.page.common.RouteName
 import me.mudkip.moememos.util.hasCustomTag
 import me.mudkip.moememos.util.memoMatchesSearch
 import me.mudkip.moememos.viewmodel.LocalMemos
@@ -50,7 +52,7 @@ import me.mudkip.moememos.viewmodel.LocalUserState
 import me.mudkip.moememos.viewmodel.ManualSyncResult
 import timber.log.Timber
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun MemosList(
     contentPadding: PaddingValues,
@@ -64,7 +66,7 @@ fun MemosList(
     archivedResults: List<MemoEntity> = emptyList(),
 ) {
     val context = LocalContext.current
-    val navController = LocalRootNavController.current
+    val backStack = LocalRootNavBackStack.current
     val viewModel = LocalMemos.current
     val userStateViewModel = LocalUserState.current
     val currentAccount by userStateViewModel.currentAccount.collectAsStateWithLifecycle()
@@ -131,6 +133,13 @@ fun MemosList(
             }
         },
         state = refreshState,
+        indicator = {
+            PullToRefreshDefaults.LoadingIndicator(
+                state = refreshState,
+                isRefreshing = isRefreshing,
+                modifier = Modifier.align(Alignment.TopCenter),
+            )
+        },
         modifier = Modifier.fillMaxSize()
     ) {
         LazyColumn(
@@ -151,9 +160,7 @@ fun MemosList(
                     onClick = { selectedMemo ->
                         if (onMemoClick != null) {
                             onMemoClick(selectedMemo.identifier)
-                        } else navController.navigate(
-                            "${RouteName.MEMO_DETAIL}?memoId=${Uri.encode(selectedMemo.identifier)}"
-                        )
+                        } else backStack.add(AppRoute.MemoDetail(selectedMemo.identifier))
                     },
                     editGesture = editGesture ?: MemoEditGesture.NONE,
                     previewMode = true,

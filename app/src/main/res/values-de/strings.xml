@@ -96,6 +96,9 @@
     <string name="sync_status_sync_now">Jetzt synchronisieren</string>
     <string name="sync_status_unsynced">Nicht synchronisierte Änderungen</string>
     <string name="memo_sync_pending">Memo nicht synchronisiert</string>
+    <string name="save_as">Speichern unter…</string>
+    <string name="attachment_saved">Anhang gespeichert</string>
+    <string name="failed_to_save_attachment">Anhang konnte nicht gespeichert werden</string>
     <string name="failed_to_open_attachment">Anhang konnte nicht geöffnet werden</string>
     <string name="export_local_account">Lokale Daten exportieren</string>
     <string name="local_export_success">Lokale Daten exportiert</string>
@@ -146,4 +149,11 @@
     <string name="location_unavailable">Der aktuelle Standort konnte nicht ermittelt werden. Versuche es erneut oder gib Koordinaten manuell ein.</string>
     <string name="location_settings">Standorteinstellungen</string>
     <string name="location_no_map_app">Keine Karten-App und kein Browser verfügbar.</string>
+    <string name="memo_date">Datum &amp; Uhrzeit</string>
+    <string name="next">Weiter</string>
+    <string name="select_time">Uhrzeit auswählen</string>
+    <string name="switch_to_text_input">Zur Texteingabe wechseln</string>
+    <string name="switch_to_clock_input">Zur Uhreneingabe wechseln</string>
+    <string name="clear_date">Datum entfernen</string>
+    <string name="local_short">Lokal</string>
 </resources>

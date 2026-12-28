@@ -103,6 +103,9 @@
     <string name="autosave_summary">Lưu mọi thay đổi trên thiết bị này và đồng bộ ở chế độ nền</string>
     <string name="search_include_archived">Tìm cả ghi nhớ đã lưu trữ</string>
     <string name="search_include_archived_summary">Kết quả tìm kiếm cũng hiển thị các ghi nhớ đã lưu trữ phù hợp</string>
+    <string name="save_as">Lưu dưới dạng…</string>
+    <string name="attachment_saved">Đã lưu tệp đính kèm</string>
+    <string name="failed_to_save_attachment">Không thể lưu tệp đính kèm</string>
     <string name="failed_to_open_attachment">Không thể mở tệp đính kèm</string>
     <string name="export_local_account">Xuất dữ liệu cục bộ</string>
     <string name="local_export_success">Đã xuất dữ liệu cục bộ</string>
@@ -170,4 +173,11 @@
     <string name="location_unavailable">Không thể lấy vị trí hiện tại của bạn. Hãy thử lại hoặc nhập tọa độ thủ công.</string>
     <string name="location_settings">Cài đặt vị trí</string>
     <string name="location_no_map_app">Không có ứng dụng bản đồ hoặc trình duyệt nào.</string>
+    <string name="memo_date">Ngày &amp; giờ</string>
+    <string name="next">Tiếp theo</string>
+    <string name="select_time">Chọn giờ</string>
+    <string name="switch_to_text_input">Chuyển sang nhập văn bản</string>
+    <string name="switch_to_clock_input">Chuyển sang đồng hồ</string>
+    <string name="clear_date">Xóa ngày</string>
+    <string name="local_short">Cục bộ</string>
 </resources>

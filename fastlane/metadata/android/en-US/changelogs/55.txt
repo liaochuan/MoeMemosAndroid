@@ -1,0 +1,10 @@
+## What's Changed
+* Synced with upstream 2.2.0 and 2.2.1: Memos 26.11.2 and 26.11.3 support, updated dependencies,
+  Material 3 Expressive components with a floating editor toolbar, memo comments, editable memo
+  date and time, Quick Memo text selection overlay, keyboard shortcuts, scrollable tag
+  suggestions, Android file picker attachments, improved numbered list continuation and Markdown
+  table wrapping, camera photo retention, Spanish and Arabic translations, and a search keyboard
+  fix.
+* Fixed tapping a to-do in the single memo widget in release builds and kept the memo editor in
+  sync with the database.
+* Preserved widget state when MIUI remaps app widget ids, including across reboots.

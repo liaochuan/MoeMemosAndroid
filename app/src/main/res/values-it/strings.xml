@@ -88,6 +88,9 @@
     <string name="sync_status_sync_now">Sincronizza ora</string>
     <string name="sync_status_unsynced">Modifiche non sincronizzate</string>
     <string name="memo_sync_pending">Memo non sincronizzato</string>
+    <string name="save_as">Salva con nome…</string>
+    <string name="attachment_saved">Allegato salvato</string>
+    <string name="failed_to_save_attachment">Impossibile salvare l\'allegato</string>
     <string name="failed_to_open_attachment">Impossibile aprire l\'allegato</string>
     <string name="export_local_account">Esporta dati locali</string>
     <string name="local_export_success">Dati locali esportati</string>
@@ -138,4 +141,11 @@
     <string name="location_unavailable">Impossibile ottenere la posizione attuale. Riprova o inserisci le coordinate manualmente.</string>
     <string name="location_settings">Impostazioni di posizione</string>
     <string name="location_no_map_app">Nessuna app di mappe o browser disponibile.</string>
+    <string name="memo_date">Data e ora</string>
+    <string name="next">Avanti</string>
+    <string name="select_time">Seleziona ora</string>
+    <string name="switch_to_text_input">Passa all’inserimento testo</string>
+    <string name="switch_to_clock_input">Passa all’orologio</string>
+    <string name="clear_date">Cancella data</string>
+    <string name="local_short">Locale</string>
 </resources>

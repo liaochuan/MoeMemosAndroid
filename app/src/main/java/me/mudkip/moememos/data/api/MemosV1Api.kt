@@ -3,8 +3,10 @@ package me.mudkip.moememos.data.api
 import android.net.Uri
 import androidx.core.net.toUri
 import com.skydoves.sandwich.ApiResponse
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonNames
 import me.mudkip.moememos.data.model.MemoLocation
 import okhttp3.RequestBody
 import retrofit2.http.Body
@@ -30,6 +32,22 @@ interface MemosV1Api {
         @Query("state") state: MemosV1State? = null,
         @Query("filter") filter: String? = null,
     ): ApiResponse<ListMemosResponse>
+
+    @GET("api/v1/memos/{id}")
+    suspend fun getMemo(@Path("id") memoId: String): ApiResponse<MemosV1Memo>
+
+    @GET("api/v1/memos/{id}/comments")
+    suspend fun listComments(
+        @Path("id") memoId: String,
+        @Query("pageSize") pageSize: Int,
+        @Query("pageToken") pageToken: String?,
+    ): ApiResponse<ListMemosResponse>
+
+    @POST("api/v1/memos/{id}/comments")
+    suspend fun createComment(
+        @Path("id") memoId: String,
+        @Body body: MemosV1CreateMemoRequest,
+    ): ApiResponse<MemosV1Memo>
 
     @POST("api/v1/memos")
     suspend fun createMemo(@Body body: MemosV1CreateMemoRequest): ApiResponse<MemosV1Memo>
@@ -88,12 +106,15 @@ data class MemosV1CreateMemoRequest(
     @Serializable(with = Rfc3339InstantSerializer::class)
     val createTime: Instant? = null,
     val location: MemoLocation? = null,
+    val parent: String? = null,
+    val space: String? = null,
 )
 
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
 data class ListMemosResponse(
-    val memos: List<MemosV1Memo>,
-    val nextPageToken: String?
+    @JsonNames("comments") val memos: List<MemosV1Memo>,
+    val nextPageToken: String? = null
 )
 
 @Serializable
@@ -102,6 +123,8 @@ data class UpdateMemoRequest(
     val visibility: MemosVisibility? = null,
     val state: MemosV1State? = null,
     val pinned: Boolean? = null,
+    @Serializable(with = Rfc3339InstantSerializer::class)
+    val createTime: Instant? = null,
     @Serializable(with = Rfc3339InstantSerializer::class)
     val updateTime: Instant? = null,
     val attachments: List<MemosV1Resource>? = null,
@@ -113,6 +136,7 @@ data class UpdateMemoRequest(
         if (visibility != null) add("visibility")
         if (state != null) add("state")
         if (pinned != null) add("pinned")
+        if (createTime != null) add("create_time")
         if (updateTime != null) add("update_time")
         if (attachments != null) add("attachments")
         if (includeLocation) add("location")
@@ -147,7 +171,17 @@ data class MemosV1Memo(
     val attachments: List<MemosV1Resource>? = null,
     val tags: List<String>? = null,
     val location: MemoLocation? = null,
+    val parent: String? = null,
+    val space: String? = null,
+    val commentCount: Int? = null,
+    val relations: List<MemosV1Relation> = emptyList(),
 )
+
+@Serializable
+data class MemosV1Relation(val type: String, val relatedMemo: MemosV1MemoRef? = null)
+
+@Serializable
+data class MemosV1MemoRef(val name: String)
 
 @Serializable
 data class MemosV1Resource(

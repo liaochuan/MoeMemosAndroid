@@ -1,9 +1,14 @@
 package me.mudkip.moememos
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
+import android.view.KeyEvent
+import android.view.KeyboardShortcutGroup
+import android.view.Menu
+import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -12,8 +17,9 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.fragment.app.FragmentActivity
 import dagger.hilt.android.AndroidEntryPoint
+import me.mudkip.moememos.ui.KeyboardShortcuts
+import me.mudkip.moememos.ui.LocalKeyboardShortcuts
 import me.mudkip.moememos.ui.page.common.Navigation
 import me.mudkip.moememos.ui.security.AppLockGate
 import me.mudkip.moememos.util.AppLanguage
@@ -23,7 +29,7 @@ import me.mudkip.moememos.viewmodel.MemosViewModel
 import me.mudkip.moememos.viewmodel.UserStateViewModel
 
 @AndroidEntryPoint
-class MainActivity : FragmentActivity() {
+class MainActivity : ComponentActivity() {
     private val userStateViewModel: UserStateViewModel by viewModels()
     private val memosViewModel: MemosViewModel by viewModels()
 
@@ -34,6 +40,17 @@ class MainActivity : FragmentActivity() {
         const val ACTION_EDIT_MEMO = "me.mudkip.moememos.action.EDIT_MEMO"
         const val ACTION_VIEW_MEMO = "me.mudkip.moememos.action.VIEW_MEMO"
         const val EXTRA_MEMO_ID = "memoId"
+    }
+
+    private val shortcuts = KeyboardShortcuts()
+
+    @SuppressLint("RestrictedApi")
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean =
+        shortcuts.dispatch(event) || super.dispatchKeyEvent(event)
+
+    override fun onProvideKeyboardShortcuts(data: MutableList<KeyboardShortcutGroup>, menu: Menu?, deviceId: Int) {
+        super.onProvideKeyboardShortcuts(data, menu, deviceId)
+        shortcuts.provide(this, data)
     }
 
     override fun attachBaseContext(newBase: Context) {
@@ -51,6 +68,7 @@ class MainActivity : FragmentActivity() {
         }
         setContent {
             CompositionLocalProvider(
+                LocalKeyboardShortcuts provides shortcuts,
                 LocalUserState provides userStateViewModel,
                 LocalMemos provides memosViewModel
             ) {

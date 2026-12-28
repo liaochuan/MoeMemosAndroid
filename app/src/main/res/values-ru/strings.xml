@@ -88,6 +88,9 @@
     <string name="sync_status_sync_now">Синхронизировать сейчас</string>
     <string name="sync_status_unsynced">Несинхронизированные изменения</string>
     <string name="memo_sync_pending">Заметка не синхронизирована</string>
+    <string name="save_as">Сохранить как…</string>
+    <string name="attachment_saved">Вложение сохранено</string>
+    <string name="failed_to_save_attachment">Не удалось сохранить вложение</string>
     <string name="failed_to_open_attachment">Не удалось открыть вложение</string>
     <string name="export_local_account">Экспортировать локальные данные</string>
     <string name="local_export_success">Локальные данные экспортированы</string>
@@ -139,4 +142,11 @@
     <string name="location_unavailable">Не удалось определить текущее местоположение. Повторите попытку или введите координаты вручную.</string>
     <string name="location_settings">Настройки местоположения</string>
     <string name="location_no_map_app">Нет доступного приложения карт или браузера.</string>
+    <string name="memo_date">Дата и время</string>
+    <string name="next">Далее</string>
+    <string name="select_time">Выберите время</string>
+    <string name="switch_to_text_input">Переключить на текстовый ввод</string>
+    <string name="switch_to_clock_input">Переключить на циферблат</string>
+    <string name="clear_date">Сбросить дату</string>
+    <string name="local_short">Локальный</string>
 </resources>

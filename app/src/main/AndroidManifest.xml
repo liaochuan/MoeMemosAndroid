@@ -28,6 +28,7 @@
             android:name=".MainActivity"
             android:launchMode="singleTask"
             android:exported="true"
+            android:windowSoftInputMode="adjustResize"
             android:theme="@style/Theme.MoeMemos">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -52,6 +53,22 @@
 
             <meta-data android:name="android.app.shortcuts"
                 android:resource="@xml/shortcuts" />
+        </activity>
+
+        <activity
+            android:name=".QuickMemoActivity"
+            android:label="@string/quick_memo"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:launchMode="singleTop"
+            android:windowSoftInputMode="adjustResize"
+            android:theme="@style/Theme.MoeMemos.QuickMemo">
+            <intent-filter android:label="@string/quick_memo">
+                <action android:name="android.intent.action.PROCESS_TEXT" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
         </activity>
 
         <activity

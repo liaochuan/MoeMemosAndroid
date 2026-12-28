@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.outlined.Archive
+import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.ClearAll
 import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.ContentCopy
@@ -55,10 +56,11 @@ import me.mudkip.moememos.data.local.entity.MemoEntity
 import me.mudkip.moememos.data.model.Account
 import me.mudkip.moememos.data.model.MemoEditGesture
 import me.mudkip.moememos.ext.icon
+import me.mudkip.moememos.ext.navigateToComments
 import me.mudkip.moememos.ext.navigateToMemoEditor
 import me.mudkip.moememos.ext.string
 import me.mudkip.moememos.ext.titleResource
-import me.mudkip.moememos.ui.page.common.LocalRootNavController
+import me.mudkip.moememos.ui.page.common.LocalRootNavBackStack
 import me.mudkip.moememos.util.completedChecklistCount
 import me.mudkip.moememos.util.removeCompletedChecklistLines
 import me.mudkip.moememos.viewmodel.LocalMemos
@@ -74,7 +76,7 @@ fun MemosCard(
     onTagClick: ((String) -> Unit)? = null
 ) {
     val memosViewModel = LocalMemos.current
-    val rootNavController = LocalRootNavController.current
+    val rootBackStack = LocalRootNavBackStack.current
     val scope = rememberCoroutineScope()
 
     val cardModifier = Modifier
@@ -83,21 +85,21 @@ fun MemosCard(
         .combinedClickable(
             onClick = {
                 if (editGesture == MemoEditGesture.SINGLE) {
-                    rootNavController.navigateToMemoEditor(memo.identifier)
+                    rootBackStack.navigateToMemoEditor(memo.identifier)
                 } else {
                     onClick(memo)
                 }
             },
             onLongClick = if (editGesture == MemoEditGesture.LONG) {
                 {
-                    rootNavController.navigateToMemoEditor(memo.identifier)
+                    rootBackStack.navigateToMemoEditor(memo.identifier)
                 }
             } else {
                 null
             },
             onDoubleClick = if (editGesture == MemoEditGesture.DOUBLE) {
                 {
-                    rootNavController.navigateToMemoEditor(memo.identifier)
+                    rootBackStack.navigateToMemoEditor(memo.identifier)
                 }
             } else {
                 null
@@ -190,12 +192,21 @@ fun MemosCardActionButton(
     val memosViewModel = LocalMemos.current
     val userStateViewModel = LocalUserState.current
     val currentAccount by userStateViewModel.currentAccount.collectAsStateWithLifecycle()
-    val rootNavController = LocalRootNavController.current
+    val rootBackStack = LocalRootNavBackStack.current
     val scope = rememberCoroutineScope()
     var showDeleteDialog by remember { mutableStateOf(false) }
     var showClearCompletedDialog by remember { mutableStateOf(false) }
     val completedCount = remember(memo.content) { completedChecklistCount(memo.content) }
     val memoLabel = stringResource(R.string.memo)
+
+    if (currentAccount is Account.MemosV1 && memo.remoteId != null) {
+        ActionIconButton(
+            label = stringResource(R.string.comments),
+            onClick = { rootBackStack.navigateToComments(memo.remoteId) },
+        ) {
+            Icon(Icons.Outlined.ChatBubbleOutline, contentDescription = null)
+        }
+    }
 
     Box {
         ActionIconButton(label = stringResource(R.string.more_options), onClick = { menuExpanded = true }) {
@@ -238,7 +249,7 @@ fun MemosCardActionButton(
             DropdownMenuItem(
                 text = { Text(R.string.edit.string) },
                 onClick = {
-                    rootNavController.navigateToMemoEditor(memo.identifier)
+                    rootBackStack.navigateToMemoEditor(memo.identifier)
                 },
                 leadingIcon = {
                     Icon(

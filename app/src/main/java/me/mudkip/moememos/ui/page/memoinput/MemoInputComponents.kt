@@ -2,11 +2,13 @@ package me.mudkip.moememos.ui.page.memoinput
 
 import android.content.ClipData
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.draganddrop.dragAndDropTarget
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -25,6 +27,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.outlined.Attachment
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.CheckBox
+import androidx.compose.material.icons.outlined.EditCalendar
 import androidx.compose.material.icons.outlined.FormatBold
 import androidx.compose.material.icons.outlined.FormatItalic
 import androidx.compose.material.icons.outlined.FormatListNumbered
@@ -34,16 +37,22 @@ import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.outlined.Tag
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.BottomAppBar
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FloatingToolbarDefaults
+import androidx.compose.material3.HorizontalFloatingToolbar
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -73,6 +82,7 @@ import me.mudkip.moememos.ui.component.Attachment
 import me.mudkip.moememos.ui.component.InputImage
 import me.mudkip.moememos.ui.component.MemoLocationRow
 import me.mudkip.moememos.viewmodel.MemoInputViewModel
+import java.time.Instant
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -130,6 +140,30 @@ private fun FormattingButtons(
 }
 
 @Composable
+private fun TagSuggestions(tags: List<String>, query: String, onTagSelected: (String) -> Unit) {
+    val suggestions = remember(tags, query) {
+        if (query.isEmpty()) tags else {
+            tags.filter { it.startsWith(query, ignoreCase = true) }.ifEmpty { listOf(query) }
+        }
+    }
+    key(query) {
+        LazyRow(
+            modifier = Modifier.fillMaxWidth(),
+            contentPadding = PaddingValues(horizontal = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            items(suggestions, key = { it }) { tag ->
+                AssistChip(
+                    onClick = { onTagSelected(tag) },
+                    label = { Text("#$tag", maxLines = 1) }
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
 internal fun MemoInputBottomBar(
     currentAccount: Account?,
     currentVisibility: MemoVisibility,
@@ -138,8 +172,7 @@ internal fun MemoInputBottomBar(
     onVisibilityExpandedChange: (Boolean) -> Unit,
     onVisibilitySelected: (MemoVisibility) -> Unit,
     tags: List<String>,
-    tagMenuExpanded: Boolean,
-    onTagExpandedChange: (Boolean) -> Unit,
+    tagQuery: String?,
     onHashTagClick: () -> Unit,
     onTagSelected: (String) -> Unit,
     onToggleTodoItem: () -> Unit,
@@ -147,114 +180,105 @@ internal fun MemoInputBottomBar(
     onPickAttachment: () -> Unit,
     onTakePhoto: () -> Unit,
     onFormat: (MarkdownFormat) -> Unit,
+    showDate: Boolean = false,
+    onDateClick: () -> Unit = {},
     showLocation: Boolean = false,
     onLocationClick: () -> Unit = {},
 ) {
     val scrollState = rememberScrollState()
 
-    BottomAppBar {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        HorizontalFloatingToolbar(
+            expanded = true,
+            colors = FloatingToolbarDefaults.standardFloatingToolbarColors(),
         ) {
-            Row(
-                modifier = Modifier.horizontalScroll(scrollState),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                if (currentAccount !is Account.Local) {
-                    Box {
-                        DropdownMenu(
-                            expanded = visibilityMenuExpanded,
-                            onDismissRequest = { onVisibilityExpandedChange(false) },
-                            properties = PopupProperties(focusable = false)
-                        ) {
-                            MemoVisibility.entries
-                                .filter { it != MemoVisibility.SPACE || showSpaceVisibility }
-                                .forEach { visibility ->
-                                    DropdownMenuItem(
-                                        text = { Text(stringResource(visibility.titleResource)) },
-                                        onClick = {
-                                            onVisibilitySelected(visibility)
-                                            onVisibilityExpandedChange(false)
-                                        },
-                                        leadingIcon = {
-                                            Icon(
-                                                visibility.icon,
-                                                contentDescription = stringResource(visibility.titleResource)
-                                            )
-                                        },
-                                        trailingIcon = {
-                                            if (currentVisibility == visibility) {
-                                                Icon(Icons.Outlined.Check, contentDescription = null)
+            if (tagQuery != null && (tagQuery.isNotEmpty() || tags.isNotEmpty())) {
+                TagSuggestions(tags, tagQuery, onTagSelected)
+            } else {
+                Row(
+                    modifier = Modifier.horizontalScroll(scrollState),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (currentAccount !is Account.Local) {
+                        Box {
+                            DropdownMenu(
+                                expanded = visibilityMenuExpanded,
+                                onDismissRequest = { onVisibilityExpandedChange(false) },
+                                properties = PopupProperties(focusable = false)
+                            ) {
+                                MemoVisibility.entries
+                                    .filter { it != MemoVisibility.SPACE || showSpaceVisibility }
+                                    .forEach { visibility ->
+                                        DropdownMenuItem(
+                                            text = { Text(stringResource(visibility.titleResource)) },
+                                            onClick = {
+                                                onVisibilitySelected(visibility)
+                                                onVisibilityExpandedChange(false)
+                                            },
+                                            leadingIcon = {
+                                                Icon(
+                                                    visibility.icon,
+                                                    contentDescription = stringResource(visibility.titleResource)
+                                                )
+                                            },
+                                            trailingIcon = {
+                                                if (currentVisibility == visibility) {
+                                                    Icon(Icons.Outlined.Check, contentDescription = null)
+                                                }
                                             }
-                                        }
-                                    )
-                                }
-                        }
-                        ActionIconButton(label = stringResource(currentVisibility.titleResource), onClick = { onVisibilityExpandedChange(!visibilityMenuExpanded) }) {
-                            Icon(
-                                currentVisibility.icon,
-                                contentDescription = stringResource(currentVisibility.titleResource)
-                            )
-                        }
-                    }
-                }
-
-                if (tags.isEmpty()) {
-                    ActionIconButton(label = stringResource(R.string.tag), onClick = onHashTagClick) {
-                        Icon(Icons.Outlined.Tag, contentDescription = stringResource(R.string.tag))
-                    }
-                } else {
-                    Box {
-                        DropdownMenu(
-                            expanded = tagMenuExpanded,
-                            onDismissRequest = { onTagExpandedChange(false) },
-                            properties = PopupProperties(focusable = false)
-                        ) {
-                            tags.forEach { tag ->
-                                DropdownMenuItem(
-                                    text = { Text(tag) },
-                                    onClick = {
-                                        onTagSelected(tag)
-                                        onTagExpandedChange(false)
-                                    },
-                                    leadingIcon = {
-                                        Icon(Icons.Outlined.Tag, contentDescription = null)
+                                        )
                                     }
+                            }
+                            ActionIconButton(label = stringResource(currentVisibility.titleResource), onClick = { onVisibilityExpandedChange(!visibilityMenuExpanded) }) {
+                                Icon(
+                                    currentVisibility.icon,
+                                    contentDescription = stringResource(currentVisibility.titleResource)
                                 )
                             }
                         }
-                        ActionIconButton(label = stringResource(R.string.tags), onClick = { onTagExpandedChange(!tagMenuExpanded) }) {
-                            Icon(Icons.Outlined.Tag, contentDescription = stringResource(R.string.tag))
+                    }
+
+                    ActionIconButton(label = stringResource(R.string.tag), onClick = onHashTagClick) {
+                        Icon(Icons.Outlined.Tag, contentDescription = stringResource(R.string.tag))
+                    }
+
+                    ActionIconButton(label = stringResource(R.string.add_task), onClick = onToggleTodoItem) {
+                        Icon(Icons.Outlined.CheckBox, contentDescription = stringResource(R.string.add_task))
+                    }
+
+                    ActionIconButton(label = stringResource(R.string.add_image), onClick = onPickImage) {
+                        Icon(Icons.Outlined.Image, contentDescription = stringResource(R.string.add_image))
+                    }
+
+                    ActionIconButton(label = stringResource(R.string.attachment), onClick = onPickAttachment) {
+                        Icon(Icons.Outlined.Attachment, contentDescription = stringResource(R.string.attachment))
+                    }
+
+                    ActionIconButton(label = stringResource(R.string.take_photo), onClick = onTakePhoto) {
+                        Icon(Icons.Outlined.PhotoCamera, contentDescription = stringResource(R.string.take_photo))
+                    }
+
+                    if (showDate) {
+                        ActionIconButton(label = stringResource(R.string.memo_date), onClick = onDateClick) {
+                            Icon(Icons.Outlined.EditCalendar, contentDescription = stringResource(R.string.memo_date))
                         }
                     }
-                }
 
-                ActionIconButton(label = stringResource(R.string.add_task), onClick = onToggleTodoItem) {
-                    Icon(Icons.Outlined.CheckBox, contentDescription = stringResource(R.string.add_task))
-                }
-
-                ActionIconButton(label = stringResource(R.string.add_image), onClick = onPickImage) {
-                    Icon(Icons.Outlined.Image, contentDescription = stringResource(R.string.add_image))
-                }
-
-                ActionIconButton(label = stringResource(R.string.attachment), onClick = onPickAttachment) {
-                    Icon(Icons.Outlined.Attachment, contentDescription = stringResource(R.string.attachment))
-                }
-
-                ActionIconButton(label = stringResource(R.string.take_photo), onClick = onTakePhoto) {
-                    Icon(Icons.Outlined.PhotoCamera, contentDescription = stringResource(R.string.take_photo))
-                }
-
-                if (showLocation) {
-                    ActionIconButton(label = stringResource(R.string.memo_location), onClick = onLocationClick) {
-                        Icon(Icons.Outlined.LocationOn, contentDescription = stringResource(R.string.memo_location))
+                    if (showLocation) {
+                        ActionIconButton(label = stringResource(R.string.memo_location), onClick = onLocationClick) {
+                            Icon(Icons.Outlined.LocationOn, contentDescription = stringResource(R.string.memo_location))
+                        }
                     }
+
+                    Spacer(modifier = Modifier.size(4.dp))
+
+                    FormattingButtons(onFormat = onFormat)
                 }
-
-                Spacer(modifier = Modifier.size(4.dp))
-
-                FormattingButtons(onFormat = onFormat)
             }
         }
     }
@@ -271,6 +295,9 @@ internal fun MemoInputEditor(
     onDroppedText: (String) -> Unit,
     uploadResources: List<ResourceEntity>,
     inputViewModel: MemoInputViewModel,
+    date: Instant? = null,
+    onDateClick: () -> Unit = {},
+    onDateClear: (() -> Unit)? = null,
     location: MemoLocation? = null,
     onLocationClick: () -> Unit = {},
 ) {
@@ -310,10 +337,19 @@ internal fun MemoInputEditor(
                 }
             )
     ) {
+        date?.let {
+            MemoDateRow(
+                date = it,
+                modifier = Modifier.padding(horizontal = 20.dp),
+                onClick = onDateClick,
+                onClear = onDateClear,
+            )
+        }
+
         OutlinedTextField(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 20.dp, end = 20.dp, bottom = 20.dp)
+                .padding(start = 20.dp, end = 20.dp, bottom = 8.dp)
                 .weight(1f)
                 .focusRequester(focusRequester),
             value = text,
@@ -355,6 +391,47 @@ internal fun MemoInputEditor(
                         onRemove = { inputViewModel.deleteResource(resource.identifier) }
                     )
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MemoDateRow(
+    date: Instant,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+    onClear: (() -> Unit)? = null,
+) {
+    Row(
+        modifier = modifier
+            .clickable(onClick = onClick)
+            .padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Icon(
+            Icons.Outlined.EditCalendar,
+            contentDescription = stringResource(R.string.memo_date),
+            modifier = Modifier.size(18.dp),
+            tint = MaterialTheme.colorScheme.primary,
+        )
+        Text(
+            text = formatMemoDateTime(date),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.primary,
+        )
+        if (onClear != null) {
+            IconButton(
+                onClick = onClear,
+                modifier = Modifier.size(24.dp),
+            ) {
+                Icon(
+                    Icons.Filled.Close,
+                    contentDescription = stringResource(R.string.clear_date),
+                    modifier = Modifier.size(16.dp),
+                    tint = MaterialTheme.colorScheme.primary,
+                )
             }
         }
     }
